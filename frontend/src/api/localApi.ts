@@ -168,5 +168,21 @@ export function createLocalDojoApi(
     async deleteInstrument() {
       throw new DojoApiError(501, 'The instrument list needs the local backend.')
     },
+
+    async listCriteria() {
+      throw new DojoApiError(501, 'The criteria list needs the local backend.')
+    },
+
+    async createCriterion() {
+      throw new DojoApiError(501, 'The criteria list needs the local backend.')
+    },
+
+    async updateCriterion() {
+      throw new DojoApiError(501, 'The criteria list needs the local backend.')
+    },
+
+    async deleteCriterion() {
+      throw new DojoApiError(501, 'The criteria list needs the local backend.')
+    },
   }
 }

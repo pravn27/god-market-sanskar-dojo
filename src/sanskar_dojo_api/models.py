@@ -237,3 +237,21 @@ class InstrumentFields(BaseModel):
         if not _SYMBOL.match(cleaned):
             raise ValueError("symbol may use letters, digits, spaces and & . - _ only")
         return cleaned
+
+
+CriterionKind = Literal["entry", "exit"]
+
+
+class CriterionFields(BaseModel):
+    """One entry or exit criterion, written as the rule reads, for example "Weapon candle closed above the 5 EMA"."""
+
+    kind: CriterionKind
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def normalise_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("text must not be blank")
+        return cleaned

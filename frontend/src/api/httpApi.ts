@@ -6,6 +6,8 @@ import type { BacktestInput, ExitReason, PnlCategory, SetupFamily, SetupType, Ti
 import type { OptionType, Segment, Side } from '../domain/tradeGate'
 import {
   DojoApiError,
+  type Criterion,
+  type CriterionInput,
   type Instrument,
   type InstrumentInput,
   type BacktestFilters,
@@ -428,6 +430,17 @@ interface ApiInstrument {
 const toInstrument = (body: ApiInstrument): Instrument => ({ id: body.id, symbol: body.symbol, lotSize: body.lot_size })
 const toApiInstrumentBody = (input: InstrumentInput) => ({ symbol: input.symbol, lot_size: input.lotSize })
 
+interface ApiCriterion {
+  id: number
+  kind: Criterion['kind']
+  text: string
+  created_at: string
+  updated_at: string
+}
+
+const toCriterion = (body: ApiCriterion): Criterion => ({ id: body.id, kind: body.kind, text: body.text })
+const toApiCriterionBody = (input: CriterionInput) => ({ kind: input.kind, text: input.text })
+
 export interface HttpDojoApiOptions {
   /** Trade Gate has no backend endpoints yet, so it is delegated to another implementation. */
   tradeGate: Pick<DojoApi, 'getTradeGateStatus' | 'logTradePlan'>
@@ -559,6 +572,24 @@ export function createHttpDojoApi({
 
     async deleteInstrument(id: number) {
       await send<unknown>(`/instruments/${id}`, { method: 'DELETE' })
+    },
+
+    async listCriteria() {
+      const body = await send<{ criteria: ApiCriterion[] }>('/criteria')
+      return body.criteria.map(toCriterion)
+    },
+
+    async createCriterion(input: CriterionInput) {
+      return toCriterion(await send<ApiCriterion>('/criteria', json(toApiCriterionBody(input))))
+    },
+
+    async updateCriterion(id: number, input: CriterionInput) {
+      const init: RequestInit = { method: 'PUT', body: JSON.stringify(toApiCriterionBody(input)) }
+      return toCriterion(await send<ApiCriterion>(`/criteria/${id}`, init))
+    },
+
+    async deleteCriterion(id: number) {
+      await send<unknown>(`/criteria/${id}`, { method: 'DELETE' })
     },
 
     getTradeGateStatus(): Promise<TradeGateStatus> {

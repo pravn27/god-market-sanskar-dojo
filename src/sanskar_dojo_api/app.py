@@ -15,10 +15,11 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from . import __version__, backtests, days, instruments, months, rituals
+from . import __version__, backtests, criteria, days, instruments, months, rituals
 from .db import connect, migrate, schema_version
 from .models import (
     BacktestFields,
+    CriterionFields,
     InstrumentFields,
     RitualFields,
     RitualReorder,
@@ -78,6 +79,14 @@ def create_app(db_path: str | Path | None = None, clock: Clock | None = None) ->
     @app.exception_handler(instruments.InstrumentExists)
     async def instrument_exists(_: Request, exc: instruments.InstrumentExists) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": f"{exc.symbol} is already in the list."})
+
+    @app.exception_handler(criteria.CriterionNotFound)
+    async def criterion_not_found(_: Request, exc: criteria.CriterionNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": f"No criterion with id {exc.args[0]}"})
+
+    @app.exception_handler(criteria.CriterionExists)
+    async def criterion_exists(_: Request, exc: criteria.CriterionExists) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": f"That {exc.kind} criterion is already in the list."})
 
     def db(request: Request) -> Iterator[sqlite3.Connection]:
         """Yield the shared connection while holding the lock, one request at a time."""
@@ -289,6 +298,38 @@ def create_app(db_path: str | Path | None = None, clock: Clock | None = None) ->
         profile_id = profile_id_for(conn, slug)
         with conn:
             return instruments.delete(conn, profile_id, instrument_id)
+
+    @app.get(f"{API_PREFIX}/profiles/{{slug}}/criteria")
+    def list_criteria(slug: str, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        return {"profile": slug, "criteria": criteria.list_criteria(conn, profile_id)}
+
+    @app.post(f"{API_PREFIX}/profiles/{{slug}}/criteria", status_code=201)
+    def create_criterion(
+        slug: str,
+        body: CriterionFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return criteria.create(conn, profile_id, body, now())
+
+    @app.put(f"{API_PREFIX}/profiles/{{slug}}/criteria/{{criterion_id}}")
+    def update_criterion(
+        slug: str,
+        criterion_id: int,
+        body: CriterionFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return criteria.update(conn, profile_id, criterion_id, body, now())
+
+    @app.delete(f"{API_PREFIX}/profiles/{{slug}}/criteria/{{criterion_id}}")
+    def delete_criterion(slug: str, criterion_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return criteria.delete(conn, profile_id, criterion_id)
 
     return app
 

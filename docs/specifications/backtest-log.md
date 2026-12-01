@@ -13,8 +13,8 @@ A backtest log records one simulated trade so that setups can be practised and r
 | Legs | Single-leg only. No legs table | Owner |
 | Charges | Deferred. No charges field yet | Owner |
 | Name column | Dropped. This log is personal | Assumed; not yet confirmed |
-| Entry criteria | Text, required. Written before entry | Owner said yes |
-| Exit criteria | Text, optional. The planned exit rule, written before entry | Owner said yes |
+| Entry criteria | Picked from the profile's entry criteria list (Profile menu, Entry, Exit criteria). Required. Written before entry | Owner said yes |
+| Exit criteria | Picked from the profile's exit criteria list. Optional. The planned exit rule, written before entry | Owner said yes |
 | Lesson | Text, required. One line at close | Canvas plan |
 | Trade Gate link | Prefill only. No foreign key to `trade_plans` yet | Assumed (see below) |
 
@@ -47,7 +47,7 @@ A backtest log records one simulated trade so that setups can be practised and r
 | `entry_date` | date | Required |
 | `entry_time` | `HH:MM`, optional | 24-hour clock |
 | `entry_price` | number > 0 | Premium for options |
-| `entry_criteria` | text | Required, not blank |
+| `entry_criteria` | text | Required, not blank. The form picks it from the entry criteria list; the log keeps the text as used |
 | `stop_loss` | number > 0 | Premium for options |
 | `target_1` | number > 0 | Required |
 | `target_2` | number > 0, optional | Must lie beyond `target_1` in the trade's direction |
@@ -55,7 +55,7 @@ A backtest log records one simulated trade so that setups can be practised and r
 | `exit_time` | `HH:MM`, optional | Must not be earlier than `entry_time` when both are on the same day |
 | `exit_price` | number > 0 | Premium for options |
 | `exit_reason` | enum | See assumption 3. Required |
-| `exit_criteria` | text, optional | Planned exit rule |
+| `exit_criteria` | text, optional | Planned exit rule. The form picks it from the exit criteria list; the log keeps the text as used |
 | `capital` | number > 0 | Snapshot of the capital at the time of the trade. Required |
 | `spot_price` | number > 0, optional | Options: underlying at entry |
 | `margin_used` | number > 0, optional | From the broker. Not calculated |
@@ -128,3 +128,10 @@ Route `/backtests`, added to the side menu after Trade Gate. The page is a list 
 - Confirm the three assumptions above.
 - Charges field (deferred).
 - `plan_id` link once Trade Gate plans are saved on the backend.
+
+## Entry and exit criteria list
+
+- The profile keeps its own list in the Profile menu, under "Entry, Exit criteria". Each criterion is one kind (entry or exit) and one sentence, for example "Weapon candle closed above the 5 EMA".
+- Text is unique per kind, ignoring case. Spaces are tidied on save.
+- The backtest form offers only the list, as it does for instruments. Removing a criterion keeps the past logs, which keep the text they used.
+- Logs saved before the list existed keep their free text and still show it.

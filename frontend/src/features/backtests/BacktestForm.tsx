@@ -18,6 +18,7 @@ import {
   validateDraft,
 } from '../../domain/backtest'
 import type { OptionType, Segment, Side } from '../../domain/tradeGate'
+import CriterionSelect from '../criteria/CriterionSelect'
 import InstrumentSelect from '../instruments/InstrumentSelect'
 import { labelOf, pnlColor, plain, ratio, rupees } from './format'
 
@@ -246,7 +247,12 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
           </Col>
           <Col xs={24}>
             <Field label="Entry criteria">
-              <Input.TextArea aria-label="Entry criteria" autoSize={{ minRows: 2, maxRows: 6 }} value={draft.entryCriteria} onChange={(e) => update({ entryCriteria: e.target.value })} />
+              <CriterionSelect
+                kind="entry"
+                label="Entry criteria"
+                value={draft.entryCriteria || null}
+                onChange={(text) => update({ entryCriteria: text ?? '' })}
+              />
             </Field>
           </Col>
         </Row>
@@ -282,8 +288,13 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
             </Field>
           </Col>
           <Col xs={24}>
-            <Field label="Exit criteria">
-              <Input.TextArea aria-label="Exit criteria" autoSize={{ minRows: 2, maxRows: 6 }} value={draft.exitCriteria} onChange={(e) => update({ exitCriteria: e.target.value })} />
+            <Field label="Exit criteria (optional)">
+              <CriterionSelect
+                kind="exit"
+                label="Exit criteria"
+                value={draft.exitCriteria || null}
+                onChange={(text) => update({ exitCriteria: text ?? '' })}
+              />
             </Field>
           </Col>
         </Row>

@@ -6,6 +6,7 @@ import AppProviders from '../../AppProviders'
 import type { BacktestLog } from '../../api/client'
 import { createLocalDojoApi } from '../../api/localApi'
 import { type BacktestDraft, type BacktestInput, calculateDraft, emptyDraft, toBacktestInput } from '../../domain/backtest'
+import { pickCriterion, SAMPLE_CRITERIA } from '../criteria/criteriaTestUtils'
 import { pickInstrument, SAMPLE_INSTRUMENTS } from '../instruments/instrumentTestUtils'
 
 function memoryStorage() {
@@ -47,6 +48,7 @@ function fakeApi(logs: BacktestLog[] = []) {
     ...base,
     listBacktests: vi.fn(async () => logs),
     listInstruments: vi.fn(async () => SAMPLE_INSTRUMENTS),
+    listCriteria: vi.fn(async () => SAMPLE_CRITERIA),
     createBacktest: vi.fn<(input: BacktestInput) => Promise<BacktestLog>>(async () => makeLog(8)),
     updateBacktest: vi.fn(async (id: number) => makeLog(id)),
     deleteBacktest: vi.fn(async () => undefined),
@@ -101,7 +103,7 @@ describe('BacktestsPage', () => {
     type('Target 1', '24300')
     type('Exit price', '24250')
     type('Capital', '300000')
-    type('Entry criteria', 'RD bullish on daily')
+    await pickCriterion('Entry criteria', 'RD bullish on daily')
     type('Lesson', 'Waited for the weapon candle')
     fireEvent.mouseDown(screen.getByLabelText('Exit reason'))
     fireEvent.click(await screen.findByText('Planned target hit'))
@@ -113,6 +115,18 @@ describe('BacktestsPage', () => {
     fireEvent.click(save)
     await waitFor(() => expect(api.createBacktest).toHaveBeenCalledTimes(1))
     expect(api.createBacktest.mock.calls[0][0]).toMatchObject({ instrument: 'NIFTY', quantity: 150, exitReason: 'planned_target' })
+  })
+
+  it('reads entry and exit criteria from the profile list, each in its own dropdown', async () => {
+    renderBacktests(fakeApi([]))
+
+    fireEvent.click(await screen.findByRole('button', { name: /New backtest/ }))
+    await pickCriterion('Exit criteria', 'Trail stop under each swing low')
+    const exitSelect = screen.getByLabelText('Exit criteria').closest('.ant-select') as HTMLElement
+    await waitFor(() => expect(exitSelect.querySelector('.ant-select-content')).toHaveTextContent('Trail stop under each swing low'))
+
+    fireEvent.mouseDown(screen.getByLabelText('Entry criteria'))
+    expect(await screen.findByRole('option', { name: 'Support hold' })).toBeInTheDocument()
   })
 
   it('opens the edit form prefilled from the saved log', async () => {

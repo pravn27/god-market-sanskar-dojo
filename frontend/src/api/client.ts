@@ -25,6 +25,21 @@ export interface InstrumentInput {
   lotSize: number | null
 }
 
+/** Entry criteria are what must be true before a trade. Exit criteria are the planned way out. */
+export type CriterionKind = 'entry' | 'exit'
+
+/** One entry or exit criterion from the profile's list. */
+export interface Criterion {
+  id: number
+  kind: CriterionKind
+  text: string
+}
+
+export interface CriterionInput {
+  kind: CriterionKind
+  text: string
+}
+
 export interface BacktestFilters {
   segment?: Segment
   setupType?: SetupType
@@ -211,4 +226,8 @@ export interface DojoApi {
   createInstrument(input: InstrumentInput): Promise<Instrument>
   updateInstrument(id: number, input: InstrumentInput): Promise<Instrument>
   deleteInstrument(id: number): Promise<void>
+  listCriteria(): Promise<Criterion[]>
+  createCriterion(input: CriterionInput): Promise<Criterion>
+  updateCriterion(id: number, input: CriterionInput): Promise<Criterion>
+  deleteCriterion(id: number): Promise<void>
 }

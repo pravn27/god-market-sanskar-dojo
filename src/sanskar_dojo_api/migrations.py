@@ -209,8 +209,23 @@ CREATE TABLE instruments (
 );
 """
 
+# The entry and exit criteria a profile picks from in the backtest log. Each row is one criterion of one kind.
+# Text is unique per profile and kind, ignoring case. Backtest logs keep the text as they used it.
+V4_CRITERIA = """
+CREATE TABLE criteria (
+    id          INTEGER PRIMARY KEY,
+    profile_id  INTEGER NOT NULL REFERENCES profiles(id),
+    kind        TEXT NOT NULL CHECK (kind IN ('entry', 'exit')),
+    text        TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    UNIQUE (profile_id, kind, text COLLATE NOCASE)
+);
+"""
+
 MIGRATIONS: tuple[str, ...] = (
     V1_PROFILES_AND_RITUALS + V1_TRADE_GATE,
     V2_BACKTEST_LOGS,
     V3_INSTRUMENTS,
+    V4_CRITERIA,
 )

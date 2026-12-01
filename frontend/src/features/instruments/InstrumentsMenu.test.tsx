@@ -31,7 +31,7 @@ describe('Instruments in the profile menu', () => {
     // The sidebar has menu items too, so read only the profile dropdown.
     await screen.findByText('Instruments')
     const items = Array.from(document.querySelectorAll('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item')).map((item) => item.textContent)
-    expect(items).toEqual(['Ritual settings', 'Instruments'])
+    expect(items).toEqual(['Ritual settings', 'Instruments', 'Entry, Exit criteria'])
 
     fireEvent.click(screen.getByText('Instruments'))
     expect(await screen.findByRole('button', { name: /add instrument/i })).toBeInTheDocument()
