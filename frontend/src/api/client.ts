@@ -1,3 +1,5 @@
+import type { EmotionPhase } from '../domain/emotionalState'
+
 import type { IsoDate } from '../domain/dates'
 import type { BacktestInput, BacktestResults, PnlCategory, SetupType } from '../domain/backtest'
 import type { DojoDay, DojoRitual } from '../domain/dojoDay'
@@ -37,6 +39,28 @@ export interface Criterion {
 
 export interface CriterionInput {
   kind: CriterionKind
+  text: string
+}
+
+/** One item in the context list, for example "Major Events". Backtest logs can use several. */
+export interface ContextItem {
+  id: number
+  text: string
+}
+
+export interface ContextItemInput {
+  text: string
+}
+
+/** One item in the emotional state list, filed under the trade phase it belongs to. */
+export interface EmotionalStateItem {
+  id: number
+  phase: EmotionPhase
+  text: string
+}
+
+export interface EmotionalStateItemInput {
+  phase: EmotionPhase
   text: string
 }
 
@@ -230,4 +254,12 @@ export interface DojoApi {
   createCriterion(input: CriterionInput): Promise<Criterion>
   updateCriterion(id: number, input: CriterionInput): Promise<Criterion>
   deleteCriterion(id: number): Promise<void>
+  listContexts(): Promise<ContextItem[]>
+  createContext(input: ContextItemInput): Promise<ContextItem>
+  updateContext(id: number, input: ContextItemInput): Promise<ContextItem>
+  deleteContext(id: number): Promise<void>
+  listEmotionalStates(): Promise<EmotionalStateItem[]>
+  createEmotionalState(input: EmotionalStateItemInput): Promise<EmotionalStateItem>
+  updateEmotionalState(id: number, input: EmotionalStateItemInput): Promise<EmotionalStateItem>
+  deleteEmotionalState(id: number): Promise<void>
 }

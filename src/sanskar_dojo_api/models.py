@@ -6,9 +6,9 @@ import re
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from .backtests import MAX_CHECKS, MIN_RR, rr_for_minimum
+from .backtests import MAX_CHECKS, MAX_CONTEXT, MAX_CRITERIA, MAX_EMOTIONS, MIN_RR, rr_for_minimum
 
 Cadence = Literal["daily", "weekdays", "weekend", "monthly_last_market_days"]
 
@@ -73,8 +73,8 @@ ExitReason = Literal[
 ]
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-_REQUIRED_TEXT = ("instrument", "entry_criteria", "lesson")
-_OPTIONAL_TEXT = ("pattern", "exit_criteria", "observations", "chart_link")
+_REQUIRED_TEXT = ("instrument", "lesson")
+_OPTIONAL_TEXT = ("pattern", "observations", "chart_link")
 _FNO_ONLY = ("expiry_date", "lot_size", "lots")
 _OPTIONS_ONLY = ("option_type", "strike")
 
@@ -92,6 +92,24 @@ class BacktestCheck(BaseModel):
         if not cleaned:
             raise ValueError("item_id must not be blank")
         return cleaned
+
+
+EmotionPhase = Literal["before", "during", "after"]
+
+
+class EmotionalStateChoice(BaseModel):
+    """The emotional state chosen for one log, by phase. Each phase is optional and kept in the order chosen."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    before: list[str] = Field(default_factory=list, max_length=MAX_EMOTIONS)
+    during: list[str] = Field(default_factory=list, max_length=MAX_EMOTIONS)
+    after: list[str] = Field(default_factory=list, max_length=MAX_EMOTIONS)
+
+    @field_validator("before", "during", "after")
+    @classmethod
+    def tidy(cls, value: list[str], info: ValidationInfo) -> list[str]:
+        return _clean_criteria(f"emotional_state.{info.field_name}", value, required=False)
 
 
 class BacktestFields(BaseModel):
@@ -119,7 +137,8 @@ class BacktestFields(BaseModel):
     entry_date: date
     entry_time: str | None = None
     entry_price: float = Field(gt=0)
-    entry_criteria: str = Field(max_length=500)
+    # One or more entry criteria, chosen from the profile's list. Stored as rows, in this order.
+    entry_criteria: list[str] = Field(max_length=MAX_CRITERIA)
     stop_loss: float = Field(gt=0)
     target_1: float = Field(gt=0)
     target_2: float | None = Field(default=None, gt=0)
@@ -127,7 +146,12 @@ class BacktestFields(BaseModel):
     exit_time: str | None = None
     exit_price: float = Field(gt=0)
     exit_reason: ExitReason
-    exit_criteria: str | None = Field(default=None, max_length=500)
+    # Zero or more exit criteria, chosen from the profile's list.
+    exit_criteria: list[str] = Field(default_factory=list, max_length=MAX_CRITERIA)
+    # Zero or more context items, chosen from the profile's context list.
+    context: list[str] = Field(default_factory=list, max_length=MAX_CONTEXT)
+    # The emotional state before, during and after the trade. Optional.
+    emotional_state: EmotionalStateChoice = Field(default_factory=EmotionalStateChoice)
     capital: float = Field(gt=0)
     spot_price: float | None = Field(default=None, gt=0)
     margin_used: float | None = Field(default=None, gt=0)
@@ -139,6 +163,7 @@ class BacktestFields(BaseModel):
     @model_validator(mode="after")
     def check_log(self) -> BacktestFields:
         self._normalise_text()
+        self._normalise_criteria()
         self._normalise_times()
         self._check_contract()
         self._check_prices()
@@ -155,6 +180,11 @@ class BacktestFields(BaseModel):
         for name in _OPTIONAL_TEXT:
             value = getattr(self, name)
             setattr(self, name, (value or "").strip() or None)
+
+    def _normalise_criteria(self) -> None:
+        self.entry_criteria = _clean_criteria("entry_criteria", self.entry_criteria)
+        self.exit_criteria = _clean_criteria("exit_criteria", self.exit_criteria, required=False)
+        self.context = _clean_criteria("context", self.context, required=False)
 
     def _normalise_times(self) -> None:
         for name in ("entry_time", "exit_time"):
@@ -211,6 +241,24 @@ class BacktestFields(BaseModel):
             raise ValueError("each checklist item may appear only once")
 
 
+def _clean_criteria(name: str, items: list[str], *, required: bool = True) -> list[str]:
+    """Tidy each criterion: single spaces, no blanks, no repeats (ignoring case), in the order chosen."""
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        text = " ".join(item.split())
+        if not text:
+            continue
+        if len(text) > 500:
+            raise ValueError(f"{name} items must be 500 characters or fewer")
+        if text.casefold() not in seen:
+            seen.add(text.casefold())
+            cleaned.append(text)
+    if required and not cleaned:
+        raise ValueError(f"{name} must not be blank")
+    return cleaned
+
+
 def _forbid(model: BaseModel, names: tuple[str, ...], segment: str) -> None:
     present = [name for name in names if getattr(model, name) is not None]
     if present:
@@ -246,6 +294,35 @@ class CriterionFields(BaseModel):
     """One entry or exit criterion, written as the rule reads, for example "Weapon candle closed above the 5 EMA"."""
 
     kind: CriterionKind
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def normalise_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("text must not be blank")
+        return cleaned
+
+
+class ContextFields(BaseModel):
+    """One item in the context list, for example "Major Events"."""
+
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def normalise_text(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("text must not be blank")
+        return cleaned
+
+
+class EmotionalStateFields(BaseModel):
+    """One item in the emotional state list, filed under the phase it belongs to, for example "FOMO" under during."""
+
+    phase: EmotionPhase
     text: str = Field(min_length=1, max_length=500)
 
     @field_validator("text")

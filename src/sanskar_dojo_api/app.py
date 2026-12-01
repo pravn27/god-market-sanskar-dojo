@@ -15,11 +15,13 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from . import __version__, backtests, criteria, days, instruments, months, rituals
+from . import __version__, backtests, contexts, criteria, days, emotional_states, instruments, months, rituals
 from .db import connect, migrate, schema_version
 from .models import (
     BacktestFields,
+    ContextFields,
     CriterionFields,
+    EmotionalStateFields,
     InstrumentFields,
     RitualFields,
     RitualReorder,
@@ -87,6 +89,25 @@ def create_app(db_path: str | Path | None = None, clock: Clock | None = None) ->
     @app.exception_handler(criteria.CriterionExists)
     async def criterion_exists(_: Request, exc: criteria.CriterionExists) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": f"That {exc.kind} criterion is already in the list."})
+
+    @app.exception_handler(contexts.ContextNotFound)
+    async def context_not_found(_: Request, exc: contexts.ContextNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": f"No context with id {exc.args[0]}"})
+
+    @app.exception_handler(contexts.ContextExists)
+    async def context_exists(_: Request, exc: contexts.ContextExists) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": "That context is already in the list."})
+
+    @app.exception_handler(emotional_states.EmotionalStateNotFound)
+    async def emotional_state_not_found(_: Request, exc: emotional_states.EmotionalStateNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": f"No emotional state with id {exc.args[0]}"})
+
+    @app.exception_handler(emotional_states.EmotionalStateExists)
+    async def emotional_state_exists(_: Request, exc: emotional_states.EmotionalStateExists) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={"detail": f"That emotional state is already in the {exc.phase} trade list."},
+        )
 
     def db(request: Request) -> Iterator[sqlite3.Connection]:
         """Yield the shared connection while holding the lock, one request at a time."""
@@ -330,6 +351,70 @@ def create_app(db_path: str | Path | None = None, clock: Clock | None = None) ->
         profile_id = profile_id_for(conn, slug)
         with conn:
             return criteria.delete(conn, profile_id, criterion_id)
+
+    @app.get(f"{API_PREFIX}/profiles/{{slug}}/contexts")
+    def list_contexts(slug: str, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        return {"profile": slug, "contexts": contexts.list_contexts(conn, profile_id)}
+
+    @app.post(f"{API_PREFIX}/profiles/{{slug}}/contexts", status_code=201)
+    def create_context(
+        slug: str,
+        body: ContextFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return contexts.create(conn, profile_id, body, now())
+
+    @app.put(f"{API_PREFIX}/profiles/{{slug}}/contexts/{{context_id}}")
+    def update_context(
+        slug: str,
+        context_id: int,
+        body: ContextFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return contexts.update(conn, profile_id, context_id, body, now())
+
+    @app.delete(f"{API_PREFIX}/profiles/{{slug}}/contexts/{{context_id}}")
+    def delete_context(slug: str, context_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return contexts.delete(conn, profile_id, context_id)
+
+    @app.get(f"{API_PREFIX}/profiles/{{slug}}/emotional-states")
+    def list_emotional_states(slug: str, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        return {"profile": slug, "emotional_states": emotional_states.list_emotional_states(conn, profile_id)}
+
+    @app.post(f"{API_PREFIX}/profiles/{{slug}}/emotional-states", status_code=201)
+    def create_emotional_state(
+        slug: str,
+        body: EmotionalStateFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return emotional_states.create(conn, profile_id, body, now())
+
+    @app.put(f"{API_PREFIX}/profiles/{{slug}}/emotional-states/{{item_id}}")
+    def update_emotional_state(
+        slug: str,
+        item_id: int,
+        body: EmotionalStateFields,
+        conn: sqlite3.Connection = Depends(db),
+    ) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return emotional_states.update(conn, profile_id, item_id, body, now())
+
+    @app.delete(f"{API_PREFIX}/profiles/{{slug}}/emotional-states/{{item_id}}")
+    def delete_emotional_state(slug: str, item_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        profile_id = profile_id_for(conn, slug)
+        with conn:
+            return emotional_states.delete(conn, profile_id, item_id)
 
     return app
 

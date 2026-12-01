@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from sanskar_dojo_api.db import connect, migrate, schema_version
+from sanskar_dojo_api.migrations import MIGRATIONS
 from sanskar_dojo_api.seed import DEFAULT_RITUALS, PROFILE_SLUG, seed
 
 NOW = "2026-11-22T18:00:00+05:30"
@@ -19,6 +20,11 @@ EXPECTED_TABLES = {
     "backtest_log_checks",
     "instruments",
     "criteria",
+    "backtest_log_criteria",
+    "contexts",
+    "backtest_log_contexts",
+    "emotional_states",
+    "backtest_log_emotional_states",
 }
 
 
@@ -45,11 +51,11 @@ def make_profile(conn: sqlite3.Connection, slug: str = "tester") -> int:
 
 def test_migrate_creates_every_table_and_sets_version(conn):
     assert EXPECTED_TABLES <= table_names(conn)
-    assert schema_version(conn) == 4
+    assert schema_version(conn) == 7
 
 
 def test_migrate_is_a_no_op_when_current(conn):
-    assert migrate(conn) == 4
+    assert migrate(conn) == 7
 
 
 def test_newer_schema_is_refused(tmp_path):
@@ -187,3 +193,24 @@ def test_one_exit_per_plan(conn):
     conn.execute(insert, (plan, NOW))
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute(insert, (plan, NOW))
+
+
+def test_legacy_single_criteria_move_into_the_criteria_table(tmp_path):
+    conn = connect(tmp_path / "legacy.sqlite3")
+    migrate(conn, MIGRATIONS[:4])  # the schema before a log could hold several criteria
+    profile_id = make_profile(conn)
+    conn.execute(
+        "INSERT INTO backtest_logs (profile_id, segment, side, setup_family, setup_type, instrument, quantity, "
+        "entry_date, entry_price, entry_criteria, stop_loss, target_1, exit_date, exit_price, exit_reason, "
+        "exit_criteria, capital, lesson, rules_version, created_at, updated_at) "
+        "VALUES (?, 'equity', 'buy', 'swing', 'rd_bullish', 'RELIANCE', 20, '2026-11-18', 3950, 'Support hold', "
+        "3850, 4250, '2026-11-20', 4100, 'planned_target', 'Trail stop', 200000, 'Waited', 1, ?, ?)",
+        (profile_id, NOW, NOW),
+    )
+
+    assert migrate(conn) == 7
+    rows = conn.execute("SELECT kind, position, text FROM backtest_log_criteria ORDER BY kind").fetchall()
+    assert [tuple(row) for row in rows] == [("entry", 0, "Support hold"), ("exit", 0, "Trail stop")]
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(backtest_logs)")}
+    assert "entry_criteria" not in columns and "exit_criteria" not in columns
+    conn.close()

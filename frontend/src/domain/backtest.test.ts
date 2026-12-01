@@ -27,7 +27,7 @@ function futuresBuy(overrides: Partial<BacktestDraft> = {}): BacktestDraft {
     exitDate: '2026-11-20',
     exitPrice: 24250,
     exitReason: 'planned_target',
-    entryCriteria: 'RD bullish on daily',
+    entryCriteria: ['RD bullish on daily'],
     lesson: 'Waited for the weapon candle',
     capital: 300000,
     ...overrides,
@@ -46,7 +46,7 @@ function equityBuy(overrides: Partial<BacktestDraft> = {}): BacktestDraft {
     exitDate: '2026-11-18',
     exitPrice: 4100,
     exitReason: 'early_book',
-    entryCriteria: 'Support hold',
+    entryCriteria: ['Support hold'],
     lesson: 'Booked early',
     capital: 200000,
     ...overrides,
@@ -107,7 +107,7 @@ describe('validateDraft', () => {
   })
 
   it('requires an exit reason, entry criteria and a lesson', () => {
-    const errors = validateDraft(futuresBuy({ exitReason: null, entryCriteria: '  ', lesson: '' }))
+    const errors = validateDraft(futuresBuy({ exitReason: null, entryCriteria: [], lesson: '' }))
     expect(errors).toEqual(expect.arrayContaining(['choose an exit reason', 'entry_criteria must not be blank', 'lesson must not be blank']))
   })
 })

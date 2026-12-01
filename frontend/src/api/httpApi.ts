@@ -3,9 +3,14 @@ import type { DojoDay, DojoRitual } from '../domain/dojoDay'
 import { moodLevel, sanskarLineFor } from '../domain/dojo'
 import type { RitualCadence } from '../domain/rituals'
 import type { BacktestInput, ExitReason, PnlCategory, SetupFamily, SetupType, Timeframe } from '../domain/backtest'
+import type { EmotionPhase } from '../domain/emotionalState'
 import type { OptionType, Segment, Side } from '../domain/tradeGate'
 import {
   DojoApiError,
+  type ContextItem,
+  type ContextItemInput,
+  type EmotionalStateItem,
+  type EmotionalStateItemInput,
   type Criterion,
   type CriterionInput,
   type Instrument,
@@ -293,7 +298,7 @@ interface ApiBacktest {
   entry_date: IsoDate
   entry_time: string | null
   entry_price: number
-  entry_criteria: string
+  entry_criteria: string[]
   stop_loss: number
   target_1: number
   target_2: number | null
@@ -301,7 +306,9 @@ interface ApiBacktest {
   exit_time: string | null
   exit_price: number
   exit_reason: ExitReason
-  exit_criteria: string | null
+  exit_criteria: string[]
+  context: string[]
+  emotional_state: { before: string[]; during: string[]; after: string[] }
   capital: number
   spot_price: number | null
   margin_used: number | null
@@ -356,6 +363,8 @@ function toBacktestLog(body: ApiBacktest): BacktestLog {
     exitPrice: body.exit_price,
     exitReason: body.exit_reason,
     exitCriteria: body.exit_criteria,
+    context: body.context,
+    emotionalState: body.emotional_state,
     capital: body.capital,
     spotPrice: body.spot_price,
     marginUsed: body.margin_used,
@@ -409,6 +418,8 @@ function toApiBacktestBody(input: BacktestInput) {
     exit_price: input.exitPrice,
     exit_reason: input.exitReason,
     exit_criteria: input.exitCriteria,
+    context: input.context,
+    emotional_state: input.emotionalState,
     capital: input.capital,
     spot_price: input.spotPrice,
     margin_used: input.marginUsed,
@@ -440,6 +451,31 @@ interface ApiCriterion {
 
 const toCriterion = (body: ApiCriterion): Criterion => ({ id: body.id, kind: body.kind, text: body.text })
 const toApiCriterionBody = (input: CriterionInput) => ({ kind: input.kind, text: input.text })
+
+interface ApiContextItem {
+  id: number
+  text: string
+  created_at: string
+  updated_at: string
+}
+
+const toContextItem = (body: ApiContextItem): ContextItem => ({ id: body.id, text: body.text })
+const toApiContextBody = (input: ContextItemInput) => ({ text: input.text })
+
+interface ApiEmotionalStateItem {
+  id: number
+  phase: EmotionPhase
+  text: string
+  created_at: string
+  updated_at: string
+}
+
+const toEmotionalStateItem = (body: ApiEmotionalStateItem): EmotionalStateItem => ({
+  id: body.id,
+  phase: body.phase,
+  text: body.text,
+})
+const toApiEmotionalStateBody = (input: EmotionalStateItemInput) => ({ phase: input.phase, text: input.text })
 
 export interface HttpDojoApiOptions {
   /** Trade Gate has no backend endpoints yet, so it is delegated to another implementation. */
@@ -590,6 +626,44 @@ export function createHttpDojoApi({
 
     async deleteCriterion(id: number) {
       await send<unknown>(`/criteria/${id}`, { method: 'DELETE' })
+    },
+
+    async listContexts() {
+      const body = await send<{ contexts: ApiContextItem[] }>('/contexts')
+      return body.contexts.map(toContextItem)
+    },
+
+    async createContext(input: ContextItemInput) {
+      return toContextItem(await send<ApiContextItem>('/contexts', json(toApiContextBody(input))))
+    },
+
+    async updateContext(id: number, input: ContextItemInput) {
+      const init: RequestInit = { method: 'PUT', body: JSON.stringify(toApiContextBody(input)) }
+      return toContextItem(await send<ApiContextItem>(`/contexts/${id}`, init))
+    },
+
+    async deleteContext(id: number) {
+      await send<unknown>(`/contexts/${id}`, { method: 'DELETE' })
+    },
+
+    async listEmotionalStates() {
+      const body = await send<{ emotional_states: ApiEmotionalStateItem[] }>('/emotional-states')
+      return body.emotional_states.map(toEmotionalStateItem)
+    },
+
+    async createEmotionalState(input: EmotionalStateItemInput) {
+      return toEmotionalStateItem(
+        await send<ApiEmotionalStateItem>('/emotional-states', json(toApiEmotionalStateBody(input))),
+      )
+    },
+
+    async updateEmotionalState(id: number, input: EmotionalStateItemInput) {
+      const init: RequestInit = { method: 'PUT', body: JSON.stringify(toApiEmotionalStateBody(input)) }
+      return toEmotionalStateItem(await send<ApiEmotionalStateItem>(`/emotional-states/${id}`, init))
+    },
+
+    async deleteEmotionalState(id: number) {
+      await send<unknown>(`/emotional-states/${id}`, { method: 'DELETE' })
     },
 
     getTradeGateStatus(): Promise<TradeGateStatus> {

@@ -223,9 +223,75 @@ CREATE TABLE criteria (
 );
 """
 
+# A backtest log can use several entry criteria and several exit criteria. Each one is a row, in the order chosen.
+# The text is kept as it was used, as with checklist items. The old single-text columns move into this table.
+V5_MULTI_CRITERIA = """
+CREATE TABLE backtest_log_criteria (
+    log_id    INTEGER NOT NULL REFERENCES backtest_logs(id) ON DELETE CASCADE,
+    kind      TEXT NOT NULL CHECK (kind IN ('entry', 'exit')),
+    position  INTEGER NOT NULL CHECK (position >= 0),
+    text      TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    PRIMARY KEY (log_id, kind, position)
+);
+
+INSERT INTO backtest_log_criteria (log_id, kind, position, text)
+    SELECT id, 'entry', 0, entry_criteria FROM backtest_logs WHERE trim(entry_criteria) <> '';
+
+INSERT INTO backtest_log_criteria (log_id, kind, position, text)
+    SELECT id, 'exit', 0, exit_criteria FROM backtest_logs
+    WHERE exit_criteria IS NOT NULL AND trim(exit_criteria) <> '';
+
+ALTER TABLE backtest_logs DROP COLUMN entry_criteria;
+ALTER TABLE backtest_logs DROP COLUMN exit_criteria;
+"""
+
+# The context list a profile picks from in the backtest log (for example "Major Events"). One list, no kinds.
+# Text is unique per profile, ignoring case. A log keeps the text it used, in the order chosen.
+V6_CONTEXT = """
+CREATE TABLE contexts (
+    id          INTEGER PRIMARY KEY,
+    profile_id  INTEGER NOT NULL REFERENCES profiles(id),
+    text        TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    UNIQUE (profile_id, text COLLATE NOCASE)
+);
+
+CREATE TABLE backtest_log_contexts (
+    log_id    INTEGER NOT NULL REFERENCES backtest_logs(id) ON DELETE CASCADE,
+    position  INTEGER NOT NULL CHECK (position >= 0),
+    text      TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    PRIMARY KEY (log_id, position)
+);
+"""
+
+# Emotional state: a profile list with three phases (before, during, after the trade), and per-log rows.
+V7_EMOTIONAL_STATE = """
+CREATE TABLE emotional_states (
+    id          INTEGER PRIMARY KEY,
+    profile_id  INTEGER NOT NULL REFERENCES profiles(id),
+    phase       TEXT NOT NULL CHECK (phase IN ('before', 'during', 'after')),
+    text        TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    UNIQUE (profile_id, phase, text COLLATE NOCASE)
+);
+
+CREATE TABLE backtest_log_emotional_states (
+    log_id    INTEGER NOT NULL REFERENCES backtest_logs(id) ON DELETE CASCADE,
+    phase     TEXT NOT NULL CHECK (phase IN ('before', 'during', 'after')),
+    position  INTEGER NOT NULL CHECK (position >= 0),
+    text      TEXT NOT NULL CHECK (length(text) BETWEEN 1 AND 500),
+    PRIMARY KEY (log_id, phase, position)
+);
+"""
+
 MIGRATIONS: tuple[str, ...] = (
     V1_PROFILES_AND_RITUALS + V1_TRADE_GATE,
     V2_BACKTEST_LOGS,
     V3_INSTRUMENTS,
     V4_CRITERIA,
+    V5_MULTI_CRITERIA,
+    V6_CONTEXT,
+    V7_EMOTIONAL_STATE,
 )

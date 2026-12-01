@@ -307,8 +307,12 @@ function LogDetail({ log }: { log: BacktestLog }) {
         <Descriptions.Item label="Exit">{log.exitDate} {log.exitTime ?? ''}</Descriptions.Item>
         <Descriptions.Item label="Exit price">{log.exitPrice}</Descriptions.Item>
         <Descriptions.Item label="Exit reason">{labelOf(EXIT_REASONS, log.exitReason)}</Descriptions.Item>
-        <Descriptions.Item label="Entry criteria" span={2}>{log.entryCriteria}</Descriptions.Item>
-        <Descriptions.Item label="Exit criteria" span={2}>{log.exitCriteria ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Entry criteria" span={2}>{log.entryCriteria.join(', ')}</Descriptions.Item>
+        <Descriptions.Item label="Exit criteria" span={2}>{log.exitCriteria.length > 0 ? log.exitCriteria.join(', ') : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Context" span={2}>{log.context.length > 0 ? log.context.join(', ') : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Emotion before trade" span={2}>{log.emotionalState.before.length > 0 ? log.emotionalState.before.join(', ') : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Emotion during trade" span={2}>{log.emotionalState.during.length > 0 ? log.emotionalState.during.join(', ') : '—'}</Descriptions.Item>
+        <Descriptions.Item label="Emotion after trade" span={2}>{log.emotionalState.after.length > 0 ? log.emotionalState.after.join(', ') : '—'}</Descriptions.Item>
       </Descriptions>
 
       <Descriptions bordered size="small" column={2} title="Result">

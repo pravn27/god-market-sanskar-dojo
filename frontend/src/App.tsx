@@ -1,9 +1,11 @@
-import { BulbFilled, BulbOutlined, DownOutlined, FireOutlined, OrderedListOutlined, SettingOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons'
+import { BulbFilled, BulbOutlined, DownOutlined, FireOutlined, OrderedListOutlined, SettingOutlined, SmileOutlined, TagsOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons'
 import { Button, Dropdown, Layout, Menu, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import BacktestsPage from './features/backtests/BacktestsPage'
+import ContextDrawer from './features/context/ContextDrawer'
+import EmotionalStateDrawer from './features/emotional-state/EmotionalStateDrawer'
 import CriteriaDrawer from './features/criteria/CriteriaDrawer'
 import InstrumentsDrawer from './features/instruments/InstrumentsDrawer'
 import PlannedScreen from './features/planned/PlannedScreen'
@@ -25,6 +27,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [instrumentsOpen, setInstrumentsOpen] = useState(false)
   const [criteriaOpen, setCriteriaOpen] = useState(false)
+  const [contextOpen, setContextOpen] = useState(false)
+  const [emotionalOpen, setEmotionalOpen] = useState(false)
   const isDark = themeMode === 'dark'
   const themeLabel = isDark ? 'Switch to light theme' : 'Switch to dark theme'
 
@@ -54,11 +58,15 @@ export default function App() {
                 { key: 'ritual-settings', icon: <SettingOutlined />, label: 'Ritual settings' },
                 { key: 'instruments', icon: <UnorderedListOutlined />, label: 'Instruments' },
                 { key: 'criteria', icon: <OrderedListOutlined />, label: 'Entry, Exit criteria' },
+                { key: 'context', icon: <TagsOutlined />, label: 'Context' },
+                { key: 'emotional-state', icon: <SmileOutlined />, label: 'Emotional State' },
               ],
               onClick: ({ key }) => {
                 if (key === 'ritual-settings') setSettingsOpen(true)
                 if (key === 'instruments') setInstrumentsOpen(true)
                 if (key === 'criteria') setCriteriaOpen(true)
+                if (key === 'context') setContextOpen(true)
+                if (key === 'emotional-state') setEmotionalOpen(true)
               },
             }}
           >
@@ -71,6 +79,8 @@ export default function App() {
       <RitualSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <InstrumentsDrawer open={instrumentsOpen} onClose={() => setInstrumentsOpen(false)} />
       <CriteriaDrawer open={criteriaOpen} onClose={() => setCriteriaOpen(false)} />
+      <ContextDrawer open={contextOpen} onClose={() => setContextOpen(false)} />
+      <EmotionalStateDrawer open={emotionalOpen} onClose={() => setEmotionalOpen(false)} />
       <Layout>
         <Sider className="app-sider" theme={isDark ? 'dark' : 'light'} breakpoint="md" collapsedWidth={0} width={210}>
           <Menu

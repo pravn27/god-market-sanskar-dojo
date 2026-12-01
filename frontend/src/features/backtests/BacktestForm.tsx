@@ -2,6 +2,7 @@ import { Alert, Button, Card, Checkbox, Col, Input, InputNumber, Radio, Row, Seg
 import { useState, type ReactNode } from 'react'
 
 import type { BacktestInput } from '../../domain/backtest'
+import { EMOTION_PHASES, PHASE_LABEL } from '../../domain/emotionalState'
 import {
   BACKTEST_RULES,
   CHECKLISTS,
@@ -18,7 +19,9 @@ import {
   validateDraft,
 } from '../../domain/backtest'
 import type { OptionType, Segment, Side } from '../../domain/tradeGate'
+import ContextSelect from '../context/ContextSelect'
 import CriterionSelect from '../criteria/CriterionSelect'
+import EmotionalStateSelect from '../emotional-state/EmotionalStateSelect'
 import InstrumentSelect from '../instruments/InstrumentSelect'
 import { labelOf, pnlColor, plain, ratio, rupees } from './format'
 
@@ -128,6 +131,23 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
               <Input aria-label="Pattern" value={draft.pattern} onChange={(e) => update({ pattern: e.target.value })} />
             </Field>
           </Col>
+          <Col xs={24} md={12}>
+            <Field label="Context (optional, any number)">
+              <ContextSelect label="Context" value={draft.context} onChange={(context) => update({ context })} />
+            </Field>
+          </Col>
+          {EMOTION_PHASES.map((phase) => (
+            <Col xs={24} md={8} key={phase}>
+              <Field label={`${PHASE_LABEL[phase]} (optional)`}>
+                <EmotionalStateSelect
+                  phase={phase}
+                  label={`Emotional state, ${PHASE_LABEL[phase]}`}
+                  value={draft.emotionalState[phase]}
+                  onChange={(texts) => update({ emotionalState: { ...draft.emotionalState, [phase]: texts } })}
+                />
+              </Field>
+            </Col>
+          ))}
         </Row>
       </Card>
 
@@ -246,12 +266,12 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
             </Field>
           </Col>
           <Col xs={24}>
-            <Field label="Entry criteria">
+            <Field label="Entry criteria (one or more)">
               <CriterionSelect
                 kind="entry"
                 label="Entry criteria"
-                value={draft.entryCriteria || null}
-                onChange={(text) => update({ entryCriteria: text ?? '' })}
+                value={draft.entryCriteria}
+                onChange={(entryCriteria) => update({ entryCriteria })}
               />
             </Field>
           </Col>
@@ -288,12 +308,12 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
             </Field>
           </Col>
           <Col xs={24}>
-            <Field label="Exit criteria (optional)">
+            <Field label="Exit criteria (optional, any number)">
               <CriterionSelect
                 kind="exit"
                 label="Exit criteria"
-                value={draft.exitCriteria || null}
-                onChange={(text) => update({ exitCriteria: text ?? '' })}
+                value={draft.exitCriteria}
+                onChange={(exitCriteria) => update({ exitCriteria })}
               />
             </Field>
           </Col>

@@ -184,5 +184,37 @@ export function createLocalDojoApi(
     async deleteCriterion() {
       throw new DojoApiError(501, 'The criteria list needs the local backend.')
     },
+
+    async listContexts() {
+      throw new DojoApiError(501, 'The context list needs the local backend.')
+    },
+
+    async createContext() {
+      throw new DojoApiError(501, 'The context list needs the local backend.')
+    },
+
+    async updateContext() {
+      throw new DojoApiError(501, 'The context list needs the local backend.')
+    },
+
+    async deleteContext() {
+      throw new DojoApiError(501, 'The context list needs the local backend.')
+    },
+
+    async listEmotionalStates() {
+      throw new DojoApiError(501, 'The emotional state list needs the local backend.')
+    },
+
+    async createEmotionalState() {
+      throw new DojoApiError(501, 'The emotional state list needs the local backend.')
+    },
+
+    async updateEmotionalState() {
+      throw new DojoApiError(501, 'The emotional state list needs the local backend.')
+    },
+
+    async deleteEmotionalState() {
+      throw new DojoApiError(501, 'The emotional state list needs the local backend.')
+    },
   }
 }

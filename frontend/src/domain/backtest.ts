@@ -1,4 +1,5 @@
 import { daysSinceEpoch, type IsoDate } from './dates'
+import { emptyEmotionalState, type EmotionalState } from './emotionalState'
 import type { OptionType, Segment, Side } from './tradeGate'
 
 /**
@@ -145,7 +146,7 @@ export interface BacktestDraft {
   entryDate: string
   entryTime: string
   entryPrice: number | null
-  entryCriteria: string
+  entryCriteria: string[]
   stopLoss: number | null
   target1: number | null
   target2: number | null
@@ -153,7 +154,9 @@ export interface BacktestDraft {
   exitTime: string
   exitPrice: number | null
   exitReason: ExitReason | null
-  exitCriteria: string
+  exitCriteria: string[]
+  context: string[]
+  emotionalState: EmotionalState
   capital: number | null
   spotPrice: number | null
   marginUsed: number | null
@@ -188,7 +191,7 @@ export function emptyDraft(segment: Segment = 'futures'): BacktestDraft {
     entryDate: '',
     entryTime: '',
     entryPrice: null,
-    entryCriteria: '',
+    entryCriteria: [],
     stopLoss: null,
     target1: null,
     target2: null,
@@ -196,7 +199,9 @@ export function emptyDraft(segment: Segment = 'futures'): BacktestDraft {
     exitTime: '',
     exitPrice: null,
     exitReason: null,
-    exitCriteria: '',
+    exitCriteria: [],
+    context: [],
+    emotionalState: emptyEmotionalState(),
     capital: null,
     spotPrice: null,
     marginUsed: null,
@@ -285,7 +290,7 @@ export function validateDraft(draft: BacktestDraft): string[] {
 
   if (!positiveNumber(draft.exitPrice)) add('exit price must be above 0')
   if (draft.exitReason === null) add('choose an exit reason')
-  if (!draft.entryCriteria.trim()) add('entry_criteria must not be blank')
+  if (draft.entryCriteria.length === 0) add('entry_criteria must not be blank')
   if (!draft.lesson.trim()) add('lesson must not be blank')
 
   return errors
@@ -375,7 +380,7 @@ export interface BacktestInput {
   entryDate: IsoDate
   entryTime: string | null
   entryPrice: number
-  entryCriteria: string
+  entryCriteria: string[]
   stopLoss: number
   target1: number
   target2: number | null
@@ -383,7 +388,9 @@ export interface BacktestInput {
   exitTime: string | null
   exitPrice: number
   exitReason: ExitReason
-  exitCriteria: string | null
+  exitCriteria: string[]
+  context: string[]
+  emotionalState: EmotionalState
   capital: number
   spotPrice: number | null
   marginUsed: number | null
@@ -421,7 +428,7 @@ export function toBacktestInput(draft: BacktestDraft): BacktestInput | null {
     entryDate: draft.entryDate,
     entryTime: blankToNull(draft.entryTime),
     entryPrice: draft.entryPrice,
-    entryCriteria: draft.entryCriteria.trim(),
+    entryCriteria: [...draft.entryCriteria],
     stopLoss: draft.stopLoss,
     target1: draft.target1,
     target2: draft.target2,
@@ -429,7 +436,13 @@ export function toBacktestInput(draft: BacktestDraft): BacktestInput | null {
     exitTime: blankToNull(draft.exitTime),
     exitPrice: draft.exitPrice,
     exitReason: draft.exitReason,
-    exitCriteria: blankToNull(draft.exitCriteria),
+    exitCriteria: [...draft.exitCriteria],
+    context: [...draft.context],
+    emotionalState: {
+      before: [...draft.emotionalState.before],
+      during: [...draft.emotionalState.during],
+      after: [...draft.emotionalState.after],
+    },
     capital: draft.capital,
     spotPrice: draft.spotPrice,
     marginUsed: draft.marginUsed,
@@ -471,7 +484,9 @@ export function draftFromInput(input: BacktestInput): BacktestDraft {
     exitTime: input.exitTime ?? '',
     exitPrice: input.exitPrice,
     exitReason: input.exitReason,
-    exitCriteria: input.exitCriteria ?? '',
+    exitCriteria: input.exitCriteria,
+    context: input.context,
+    emotionalState: input.emotionalState,
     capital: input.capital,
     spotPrice: input.spotPrice,
     marginUsed: input.marginUsed,

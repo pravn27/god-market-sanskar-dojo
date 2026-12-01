@@ -18,17 +18,24 @@ MIN_RR = 3.0
 # The target that the R:R minimum is measured to. Trade Gate has one target, stored as target_1.
 RR_BASIS = "target_1"
 MAX_CHECKS = 60
+# Criteria per log, for each kind.
+MAX_CRITERIA = 20
+# Context items per log.
+MAX_CONTEXT = 20
+# Emotional state items per phase (before, during, after), per log.
+MAX_EMOTIONS = 20
+PHASES = ("before", "during", "after")
 
 _SELECT = "SELECT * FROM backtest_logs WHERE profile_id = ?"
 
-# Stored columns, in insert order. The checks are stored separately.
+# Stored columns, in insert order. Checks and criteria are stored in their own tables.
 STORED = (
     "segment", "side", "setup_family", "setup_type", "pattern", "instrument",
     "option_type", "strike", "expiry_date", "lot_size", "lots", "quantity",
     "tide_tf", "wave_tf", "ripple_tf",
-    "entry_date", "entry_time", "entry_price", "entry_criteria",
+    "entry_date", "entry_time", "entry_price",
     "stop_loss", "target_1", "target_2",
-    "exit_date", "exit_time", "exit_price", "exit_reason", "exit_criteria",
+    "exit_date", "exit_time", "exit_price", "exit_reason",
     "capital", "spot_price", "margin_used", "observations", "chart_link", "lesson",
 )
 
@@ -100,8 +107,14 @@ def rr_for_minimum(
     return sign_for(side) * (target - entry) / risk
 
 
-def to_public(row: sqlite3.Row | Mapping[str, Any], checks: list[dict[str, Any]]) -> dict[str, Any]:
-    """The API shape of one log: stored fields, ticks and calculated fields."""
+def to_public(
+    row: sqlite3.Row | Mapping[str, Any],
+    checks: list[dict[str, Any]],
+    criteria: dict[str, list[str]],
+    context: list[str],
+    emotional_state: dict[str, list[str]],
+) -> dict[str, Any]:
+    """The API shape of one log: stored fields, criteria, context, emotional state, ticks and calculated fields."""
     data = dict(row)
     data.pop("profile_id", None)
     data.pop("id", None)
@@ -109,6 +122,9 @@ def to_public(row: sqlite3.Row | Mapping[str, Any], checks: list[dict[str, Any]]
     stored = {key: data[key] for key in STORED}
     public = {"id": log_id, **stored, "rules_version": data["rules_version"],
               "created_at": data["created_at"], "updated_at": data["updated_at"],
+              "entry_criteria": criteria["entry"], "exit_criteria": criteria["exit"],
+              "context": context,
+              "emotional_state": emotional_state,
               "checks": checks}
     public.update(calculate(data))
     return public
@@ -122,8 +138,44 @@ def _checks_for(conn: sqlite3.Connection, log_id: int) -> list[dict[str, Any]]:
     return [{"item_id": row["item_id"], "ticked": bool(row["ticked"])} for row in rows]
 
 
+def _criteria_for(conn: sqlite3.Connection, log_id: int) -> dict[str, list[str]]:
+    rows = conn.execute(
+        "SELECT kind, text FROM backtest_log_criteria WHERE log_id = ? ORDER BY kind, position",
+        (log_id,),
+    ).fetchall()
+    criteria: dict[str, list[str]] = {"entry": [], "exit": []}
+    for row in rows:
+        criteria[row["kind"]].append(row["text"])
+    return criteria
+
+
+def _context_for(conn: sqlite3.Connection, log_id: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT text FROM backtest_log_contexts WHERE log_id = ? ORDER BY position",
+        (log_id,),
+    ).fetchall()
+    return [row["text"] for row in rows]
+
+
+def _emotional_state_for(conn: sqlite3.Connection, log_id: int) -> dict[str, list[str]]:
+    rows = conn.execute(
+        "SELECT phase, text FROM backtest_log_emotional_states WHERE log_id = ? ORDER BY phase, position",
+        (log_id,),
+    ).fetchall()
+    state: dict[str, list[str]] = {phase: [] for phase in PHASES}
+    for row in rows:
+        state[row["phase"]].append(row["text"])
+    return state
+
+
 def _to_public_row(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
-    return to_public(row, _checks_for(conn, row["id"]))
+    return to_public(
+        row,
+        _checks_for(conn, row["id"]),
+        _criteria_for(conn, row["id"]),
+        _context_for(conn, row["id"]),
+        _emotional_state_for(conn, row["id"]),
+    )
 
 
 def _stored_values(body: Any) -> dict[str, Any]:
@@ -187,6 +239,34 @@ def _write_checks(conn: sqlite3.Connection, log_id: int, checks: list[Any]) -> N
     )
 
 
+def _write_criteria(conn: sqlite3.Connection, log_id: int, body: Any) -> None:
+    rows = [(log_id, "entry", position, text) for position, text in enumerate(body.entry_criteria)]
+    rows += [(log_id, "exit", position, text) for position, text in enumerate(body.exit_criteria)]
+    conn.executemany(
+        "INSERT INTO backtest_log_criteria (log_id, kind, position, text) VALUES (?, ?, ?, ?)",
+        rows,
+    )
+
+
+def _write_context(conn: sqlite3.Connection, log_id: int, body: Any) -> None:
+    conn.executemany(
+        "INSERT INTO backtest_log_contexts (log_id, position, text) VALUES (?, ?, ?)",
+        [(log_id, position, text) for position, text in enumerate(body.context)],
+    )
+
+
+def _write_emotional_state(conn: sqlite3.Connection, log_id: int, body: Any) -> None:
+    rows = [
+        (log_id, phase, position, text)
+        for phase in PHASES
+        for position, text in enumerate(getattr(body.emotional_state, phase))
+    ]
+    conn.executemany(
+        "INSERT INTO backtest_log_emotional_states (log_id, phase, position, text) VALUES (?, ?, ?, ?)",
+        rows,
+    )
+
+
 def create(conn: sqlite3.Connection, profile_id: int, body: Any, moment: datetime) -> dict[str, Any]:
     values = _stored_values(body)
     stamp = moment.isoformat(timespec="seconds")
@@ -199,6 +279,9 @@ def create(conn: sqlite3.Connection, profile_id: int, body: Any, moment: datetim
     )
     log_id = cursor.lastrowid
     _write_checks(conn, log_id, body.checks)
+    _write_criteria(conn, log_id, body)
+    _write_context(conn, log_id, body)
+    _write_emotional_state(conn, log_id, body)
     return get_log(conn, profile_id, log_id)
 
 
@@ -214,6 +297,12 @@ def update(
     )
     conn.execute("DELETE FROM backtest_log_checks WHERE log_id = ?", (log_id,))
     _write_checks(conn, log_id, body.checks)
+    conn.execute("DELETE FROM backtest_log_criteria WHERE log_id = ?", (log_id,))
+    _write_criteria(conn, log_id, body)
+    conn.execute("DELETE FROM backtest_log_contexts WHERE log_id = ?", (log_id,))
+    _write_context(conn, log_id, body)
+    conn.execute("DELETE FROM backtest_log_emotional_states WHERE log_id = ?", (log_id,))
+    _write_emotional_state(conn, log_id, body)
     return get_log(conn, profile_id, log_id)
 
 

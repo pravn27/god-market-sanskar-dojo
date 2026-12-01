@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import AppProviders from '../../AppProviders'
@@ -10,8 +11,20 @@ function fakeApi(listCriteria: DojoApi['listCriteria']): DojoApi {
   return { today: () => '2026-12-01', listCriteria } as unknown as DojoApi
 }
 
-function Harness({ kind, onPick }: { kind: CriterionKind; onPick: (text: string | null) => void }) {
-  return <CriterionSelect kind={kind} label={`${kind} criteria`} value={null} onChange={onPick} />
+/** Keeps the chosen texts, as the backtest form does, so several picks accumulate. */
+function Harness({ kind, onPick }: { kind: CriterionKind; onPick: (texts: string[]) => void }) {
+  const [chosen, setChosen] = useState<string[]>([])
+  return (
+    <CriterionSelect
+      kind={kind}
+      label={`${kind} criteria`}
+      value={chosen}
+      onChange={(texts) => {
+        setChosen(texts)
+        onPick(texts)
+      }}
+    />
+  )
 }
 
 describe('CriterionSelect', () => {
@@ -28,7 +41,7 @@ describe('CriterionSelect', () => {
     expect(screen.queryByRole('option', { name: 'Trail stop under each swing low' })).not.toBeInTheDocument()
   })
 
-  it('passes the picked text back, and null when cleared', async () => {
+  it('passes every chosen text back, in the order picked', async () => {
     const onPick = vi.fn()
     render(
       <AppProviders api={fakeApi(async () => SAMPLE_CRITERIA)}>
@@ -37,7 +50,8 @@ describe('CriterionSelect', () => {
     )
 
     await pickCriterion('entry criteria', 'Support hold')
-    expect(onPick).toHaveBeenLastCalledWith('Support hold')
+    await pickCriterion('entry criteria', 'RD bullish on daily')
+    expect(onPick).toHaveBeenLastCalledWith(['Support hold', 'RD bullish on daily'])
   })
 
   it('explains where to add criteria when the list has none of its kind', async () => {

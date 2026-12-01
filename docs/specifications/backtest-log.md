@@ -13,8 +13,10 @@ A backtest log records one simulated trade so that setups can be practised and r
 | Legs | Single-leg only. No legs table | Owner |
 | Charges | Deferred. No charges field yet | Owner |
 | Name column | Dropped. This log is personal | Assumed; not yet confirmed |
-| Entry criteria | Picked from the profile's entry criteria list (Profile menu, Entry, Exit criteria). Required. Written before entry | Owner said yes |
-| Exit criteria | Picked from the profile's exit criteria list. Optional. The planned exit rule, written before entry | Owner said yes |
+| Entry criteria | One or more, picked from the profile's entry criteria list (Profile menu, Entry, Exit criteria). Required. Written before entry | Owner said yes |
+| Exit criteria | Any number, picked from the profile's exit criteria list. Optional. The planned exit rules, written before entry | Owner said yes |
+| Context | Any number, picked from the profile's context list (Profile menu, Context). Optional. Market context for the trade, such as "Major Events" | Owner request |
+| Emotional state | Three optional groups: before, during and after the trade, each picked from the profile's emotional state list (Profile menu, Emotional State) | Owner request |
 | Lesson | Text, required. One line at close | Canvas plan |
 | Trade Gate link | Prefill only. No foreign key to `trade_plans` yet | Assumed (see below) |
 
@@ -47,7 +49,7 @@ A backtest log records one simulated trade so that setups can be practised and r
 | `entry_date` | date | Required |
 | `entry_time` | `HH:MM`, optional | 24-hour clock |
 | `entry_price` | number > 0 | Premium for options |
-| `entry_criteria` | text | Required, not blank. The form picks it from the entry criteria list; the log keeps the text as used |
+| `entry_criteria` | list of text | Required, at least one. Each item is picked from the entry criteria list; the log keeps the text as used. Up to 20 |
 | `stop_loss` | number > 0 | Premium for options |
 | `target_1` | number > 0 | Required |
 | `target_2` | number > 0, optional | Must lie beyond `target_1` in the trade's direction |
@@ -55,7 +57,9 @@ A backtest log records one simulated trade so that setups can be practised and r
 | `exit_time` | `HH:MM`, optional | Must not be earlier than `entry_time` when both are on the same day |
 | `exit_price` | number > 0 | Premium for options |
 | `exit_reason` | enum | See assumption 3. Required |
-| `exit_criteria` | text, optional | Planned exit rule. The form picks it from the exit criteria list; the log keeps the text as used |
+| `exit_criteria` | list of text, optional | Planned exit rules, picked from the exit criteria list; the log keeps the text as used. Up to 20 |
+| `context` | list of text, optional | Market context, picked from the context list; the log keeps the text as used. Up to 20 |
+| `emotional_state` | object with lists `before`, `during`, `after`, each optional | Feelings for each phase of the trade, picked from the emotional state list; the log keeps the text as used. Up to 20 per phase |
 | `capital` | number > 0 | Snapshot of the capital at the time of the trade. Required |
 | `spot_price` | number > 0, optional | Options: underlying at entry |
 | `margin_used` | number > 0, optional | From the broker. Not calculated |
@@ -133,5 +137,20 @@ Route `/backtests`, added to the side menu after Trade Gate. The page is a list 
 
 - The profile keeps its own list in the Profile menu, under "Entry, Exit criteria". Each criterion is one kind (entry or exit) and one sentence, for example "Weapon candle closed above the 5 EMA".
 - Text is unique per kind, ignoring case. Spaces are tidied on save.
-- The backtest form offers only the list, as it does for instruments. Removing a criterion keeps the past logs, which keep the text they used.
+- The backtest form offers only the list, as it does for instruments, and takes several entries per field. Removing a criterion keeps the past logs, which keep the text they used.
+- Each chosen criterion is stored as its own row in `backtest_log_criteria`, with its kind and position. Tidying trims spaces and drops repeats (ignoring case), keeping the order chosen.
 - Logs saved before the list existed keep their free text and still show it.
+
+## Context list
+
+- The profile keeps a separate list in the Profile menu, under "Context". Each item is one line of text, for example "Major Events" or "Convergence Support TL".
+- Text is unique, ignoring case. Spaces are tidied on save. Blank items and items over 500 characters are refused.
+- The backtest form offers only this list and takes any number of items. Context is optional.
+- Chosen items are stored as rows in `backtest_log_contexts`, with their position. Removing an item keeps the past logs, which keep the text they used.
+
+## Emotional state list
+
+- The profile keeps its own list in the Profile menu, under "Emotional State". Each item is filed under one trade phase: Before Trade, During Trade (Execution Phase), or After Trade.
+- Text is unique within a phase, ignoring case, so "FOMO" can sit under during and not under before by accident. The same text may appear in two phases. Spaces are tidied on save.
+- The backtest form shows one field per phase and offers only that phase's items. Each field takes any number of items; none is required.
+- Chosen items are stored as rows in `backtest_log_emotional_states`, with their phase and position. Removing an item keeps the past logs, which keep the text they used.

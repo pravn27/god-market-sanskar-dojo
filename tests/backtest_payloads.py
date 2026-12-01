@@ -11,7 +11,7 @@ def equity_buy(**overrides):
         "quantity": 20,
         "entry_date": "2026-11-18",
         "entry_price": 3950,
-        "entry_criteria": "Weapon candle closed above the 5 EMA",
+        "entry_criteria": ["Weapon candle closed above the 5 EMA"],
         "stop_loss": 3850,
         "target_1": 4250,
         "exit_date": "2026-11-20",

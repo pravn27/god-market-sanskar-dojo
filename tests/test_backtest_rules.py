@@ -168,7 +168,7 @@ def test_invalid_clock_time_is_refused():
 
 def test_blank_entry_criteria_is_refused():
     with pytest.raises(ValidationError, match="entry_criteria must not be blank"):
-        BacktestFields(**equity_buy(entry_criteria="   "))
+        BacktestFields(**equity_buy(entry_criteria=["   "]))
 
 
 def test_blank_lesson_is_refused():
@@ -209,4 +209,68 @@ def test_entry_criteria_is_required():
 def test_optional_fields_may_be_left_out():
     payload = without(equity_buy(), "exit_criteria", "spot_price", "margin_used", "tide_tf", "chart_link")
     log = BacktestFields(**payload)
-    assert log.exit_criteria is None and log.chart_link is None
+    assert log.exit_criteria == [] and log.chart_link is None
+
+
+# ---- Criteria lists ------------------------------------------------------------
+
+
+def test_criteria_are_tidied_and_repeats_dropped_in_the_order_chosen():
+    log = BacktestFields(
+        **equity_buy(
+            entry_criteria=["  Support   hold ", "RD bullish on daily", "support HOLD", " "],
+            exit_criteria=["Trail stop under each swing low", "trail stop under each swing LOW"],
+        )
+    )
+    assert log.entry_criteria == ["Support hold", "RD bullish on daily"]
+    assert log.exit_criteria == ["Trail stop under each swing low"]
+
+
+def test_entry_needs_at_least_one_criterion():
+    with pytest.raises(ValidationError, match="entry_criteria must not be blank"):
+        BacktestFields(**equity_buy(entry_criteria=[]))
+    with pytest.raises(ValidationError, match="entry_criteria must not be blank"):
+        BacktestFields(**equity_buy(entry_criteria=["", "   "]))
+
+
+def test_exit_criteria_may_be_empty():
+    assert BacktestFields(**equity_buy(exit_criteria=[])).exit_criteria == []
+
+
+def test_no_more_than_twenty_criteria_per_kind():
+    too_many = [f"Criterion {number}" for number in range(21)]
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(entry_criteria=too_many))
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(exit_criteria=too_many))
+
+
+def test_context_is_tidied_and_repeats_dropped():
+    log = BacktestFields(**equity_buy(context=["  Major   Events ", "major events", "Convergence Support TL"]))
+    assert log.context == ["Major Events", "Convergence Support TL"]
+
+
+def test_context_may_be_left_out():
+    assert BacktestFields(**equity_buy()).context == []
+
+
+def test_emotional_state_is_tidied_per_phase_and_may_be_left_out():
+    log = BacktestFields(
+        **equity_buy(emotional_state={"before": ["  Calm   and  focused ", "calm AND focused"], "during": ["FOMO"]})
+    )
+    assert log.emotional_state.before == ["Calm and focused"]
+    assert log.emotional_state.during == ["FOMO"]
+    assert log.emotional_state.after == []
+    assert BacktestFields(**equity_buy()).emotional_state.before == []
+
+
+def test_emotional_state_phase_may_hold_at_most_20_items():
+    too_many = [f"Feeling {n}" for n in range(21)]
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(emotional_state={"during": too_many}))
+
+
+def test_emotional_state_rejects_an_unknown_phase():
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(emotional_state={"mid": ["FOMO"]}))
+

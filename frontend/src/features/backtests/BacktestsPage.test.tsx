@@ -6,6 +6,8 @@ import AppProviders from '../../AppProviders'
 import type { BacktestLog } from '../../api/client'
 import { createLocalDojoApi } from '../../api/localApi'
 import { type BacktestDraft, type BacktestInput, calculateDraft, emptyDraft, toBacktestInput } from '../../domain/backtest'
+import { pickContext, SAMPLE_CONTEXT } from '../context/contextTestUtils'
+import { pickEmotionalState, SAMPLE_EMOTIONAL_STATES } from '../emotional-state/emotionalStateTestUtils'
 import { pickCriterion, SAMPLE_CRITERIA } from '../criteria/criteriaTestUtils'
 import { pickInstrument, SAMPLE_INSTRUMENTS } from '../instruments/instrumentTestUtils'
 
@@ -31,7 +33,7 @@ const winningDraft: BacktestDraft = {
   exitDate: '2026-11-20',
   exitPrice: 24250,
   exitReason: 'planned_target',
-  entryCriteria: 'RD bullish on daily',
+  entryCriteria: ['RD bullish on daily'],
   lesson: 'Waited for the weapon candle',
   capital: 300000,
 }
@@ -49,6 +51,8 @@ function fakeApi(logs: BacktestLog[] = []) {
     listBacktests: vi.fn(async () => logs),
     listInstruments: vi.fn(async () => SAMPLE_INSTRUMENTS),
     listCriteria: vi.fn(async () => SAMPLE_CRITERIA),
+    listContexts: vi.fn(async () => SAMPLE_CONTEXT),
+    listEmotionalStates: vi.fn(async () => SAMPLE_EMOTIONAL_STATES),
     createBacktest: vi.fn<(input: BacktestInput) => Promise<BacktestLog>>(async () => makeLog(8)),
     updateBacktest: vi.fn(async (id: number) => makeLog(id)),
     deleteBacktest: vi.fn(async () => undefined),
@@ -104,6 +108,8 @@ describe('BacktestsPage', () => {
     type('Exit price', '24250')
     type('Capital', '300000')
     await pickCriterion('Entry criteria', 'RD bullish on daily')
+    await pickContext('Context', 'Major Events')
+    await pickEmotionalState('Emotional state, Before Trade', 'Focused / Clear-headed')
     type('Lesson', 'Waited for the weapon candle')
     fireEvent.mouseDown(screen.getByLabelText('Exit reason'))
     fireEvent.click(await screen.findByText('Planned target hit'))
@@ -114,7 +120,15 @@ describe('BacktestsPage', () => {
 
     fireEvent.click(save)
     await waitFor(() => expect(api.createBacktest).toHaveBeenCalledTimes(1))
-    expect(api.createBacktest.mock.calls[0][0]).toMatchObject({ instrument: 'NIFTY', quantity: 150, exitReason: 'planned_target' })
+    expect(api.createBacktest.mock.calls[0][0]).toMatchObject({
+      instrument: 'NIFTY',
+      quantity: 150,
+      exitReason: 'planned_target',
+      entryCriteria: ['RD bullish on daily'],
+      exitCriteria: [],
+      context: ['Major Events'],
+      emotionalState: { before: ['Focused / Clear-headed'], during: [], after: [] },
+    })
   })
 
   it('reads entry and exit criteria from the profile list, each in its own dropdown', async () => {
@@ -123,10 +137,26 @@ describe('BacktestsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /New backtest/ }))
     await pickCriterion('Exit criteria', 'Trail stop under each swing low')
     const exitSelect = screen.getByLabelText('Exit criteria').closest('.ant-select') as HTMLElement
-    await waitFor(() => expect(exitSelect.querySelector('.ant-select-content')).toHaveTextContent('Trail stop under each swing low'))
+    await waitFor(() => expect(exitSelect.querySelector('.ant-select-selection-item')).toHaveTextContent('Trail stop under each swing low'))
 
     fireEvent.mouseDown(screen.getByLabelText('Entry criteria'))
     expect(await screen.findByRole('option', { name: 'Support hold' })).toBeInTheDocument()
+  })
+
+  it('takes several entry criteria and several exit criteria, each shown as a chosen tag', async () => {
+    renderBacktests(fakeApi([]))
+
+    fireEvent.click(await screen.findByRole('button', { name: /New backtest/ }))
+    await pickCriterion('Entry criteria', 'RD bullish on daily')
+    await pickCriterion('Entry criteria', 'Support hold')
+    await pickCriterion('Exit criteria', 'Trail stop under each swing low')
+
+    const entrySelect = screen.getByLabelText('Entry criteria').closest('.ant-select') as HTMLElement
+    const exitSelect = screen.getByLabelText('Exit criteria').closest('.ant-select') as HTMLElement
+    await waitFor(() => expect(entrySelect.querySelectorAll('.ant-select-selection-item')).toHaveLength(2))
+    expect(exitSelect.querySelectorAll('.ant-select-selection-item')).toHaveLength(1)
+    expect(entrySelect).toHaveTextContent('RD bullish on daily')
+    expect(entrySelect).toHaveTextContent('Support hold')
   })
 
   it('opens the edit form prefilled from the saved log', async () => {

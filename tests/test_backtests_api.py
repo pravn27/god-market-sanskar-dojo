@@ -156,12 +156,12 @@ def test_delete_of_unknown_id_is_not_found(client):
 
 
 def test_migration_two_creates_the_backtest_tables(app, client):
-    assert client.get("/api/v1/health").json()["schema_version"] == 4
+    assert client.get("/api/v1/health").json()["schema_version"] == 7
     names = {
         row["name"]
         for row in app.state.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
     }
-    assert {"backtest_logs", "backtest_log_checks"} <= names
+    assert {"backtest_logs", "backtest_log_checks", "backtest_log_criteria", "backtest_log_contexts", "backtest_log_emotional_states"} <= names
 
 
 def test_database_rejects_an_options_row_without_a_strike(app, client):
@@ -169,8 +169,99 @@ def test_database_rejects_an_options_row_without_a_strike(app, client):
     with pytest.raises(Exception, match="CHECK constraint failed"):
         conn.execute(
             "INSERT INTO backtest_logs (profile_id, segment, side, setup_family, setup_type, instrument, "
-            "option_type, quantity, entry_date, entry_price, entry_criteria, stop_loss, target_1, exit_date, "
+            "option_type, quantity, entry_date, entry_price, stop_loss, target_1, exit_date, "
             "exit_price, exit_reason, capital, lesson, rules_version, created_at, updated_at) "
-            "VALUES (1, 'options', 'buy', 'swing', 'rd_bullish', 'NIFTY', 'CE', 75, '2026-11-18', 150, 'x', "
+            "VALUES (1, 'options', 'buy', 'swing', 'rd_bullish', 'NIFTY', 'CE', 75, '2026-11-18', 150, "
             "120, 240, '2026-11-20', 230, 'planned_target', 300000, 'y', 1, 'now', 'now')"
         )
+
+
+def test_criteria_are_saved_and_returned_in_the_order_chosen(client):
+    body = create(
+        client,
+        equity_buy(
+            entry_criteria=["Weapon candle closed above the 5 EMA", "Support hold"],
+            exit_criteria=["Trail stop under each swing low", "Book half at target 1"],
+        ),
+    )
+    assert body["entry_criteria"] == ["Weapon candle closed above the 5 EMA", "Support hold"]
+    assert body["exit_criteria"] == ["Trail stop under each swing low", "Book half at target 1"]
+
+    fetched = client.get(f"{BASE}/{body['id']}").json()
+    assert fetched["entry_criteria"] == body["entry_criteria"]
+    assert fetched["exit_criteria"] == body["exit_criteria"]
+
+
+def test_a_log_with_no_exit_criteria_returns_an_empty_list(client):
+    body = create(client, equity_buy())
+    assert body["entry_criteria"] == ["Weapon candle closed above the 5 EMA"]
+    assert body["exit_criteria"] == []
+
+
+def test_update_replaces_the_criteria(app, client, clock):
+    created = create(client, equity_buy(entry_criteria=["Support hold"], exit_criteria=["Trail stop"]))
+    clock.now = datetime.fromisoformat("2026-11-23T10:00:00").replace(tzinfo=KOLKATA)
+
+    response = client.put(
+        f"{BASE}/{created['id']}",
+        json=equity_buy(entry_criteria=["RD bullish on daily", "Weapon candle closed above the 5 EMA"], exit_criteria=[]),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["entry_criteria"] == ["RD bullish on daily", "Weapon candle closed above the 5 EMA"]
+    assert response.json()["exit_criteria"] == []
+    rows = app.state.conn.execute(
+        "SELECT kind, text FROM backtest_log_criteria WHERE log_id = ? ORDER BY kind, position", (created["id"],)
+    ).fetchall()
+    assert [tuple(row) for row in rows] == [
+        ("entry", "RD bullish on daily"),
+        ("entry", "Weapon candle closed above the 5 EMA"),
+    ]
+
+
+def test_delete_removes_the_criteria_rows_too(app, client):
+    created = create(client, equity_buy(exit_criteria=["Trail stop"]))
+    client.delete(f"{BASE}/{created['id']}")
+    assert app.state.conn.execute("SELECT COUNT(*) FROM backtest_log_criteria").fetchone()[0] == 0
+
+
+def test_context_is_saved_and_returned_in_the_order_chosen(client):
+    body = create(client, equity_buy(context=["Major Events", "Major Support TL (horizontal or angular)"]))
+    assert body["context"] == ["Major Events", "Major Support TL (horizontal or angular)"]
+    assert client.get(f"{BASE}/{body['id']}").json()["context"] == body["context"]
+
+
+def test_a_log_without_context_returns_an_empty_list(client):
+    assert create(client, equity_buy())["context"] == []
+
+
+def test_update_replaces_the_context_and_delete_removes_it(app, client, clock):
+    created = create(client, equity_buy(context=["Major Events"]))
+    clock.now = datetime.fromisoformat("2026-11-23T10:00:00").replace(tzinfo=KOLKATA)
+    updated = client.put(f"{BASE}/{created['id']}", json=equity_buy(context=["Convergence Support TL"]))
+    assert updated.json()["context"] == ["Convergence Support TL"]
+
+    client.delete(f"{BASE}/{created['id']}")
+    assert app.state.conn.execute("SELECT COUNT(*) FROM backtest_log_contexts").fetchone()[0] == 0
+
+
+def test_emotional_state_is_saved_per_phase_in_the_order_chosen(client):
+    state = {"before": ["Doubtful / Hesitant", "Focused / Clear-headed"], "during": ["FOMO"], "after": []}
+    body = create(client, equity_buy(emotional_state=state))
+    assert body["emotional_state"] == state
+    assert client.get(f"{BASE}/{body['id']}").json()["emotional_state"] == state
+
+
+def test_a_log_without_emotional_state_returns_empty_phases(client):
+    assert create(client, equity_buy())["emotional_state"] == {"before": [], "during": [], "after": []}
+
+
+def test_update_replaces_emotional_state_and_delete_removes_it(app, client, clock):
+    created = create(client, equity_buy(emotional_state={"during": ["FOMO", "Stressed"]}))
+    clock.now = datetime.fromisoformat("2026-11-23T10:00:00").replace(tzinfo=KOLKATA)
+    updated = client.put(f"{BASE}/{created['id']}", json=equity_buy(emotional_state={"after": ["Relieved"]}))
+    assert updated.json()["emotional_state"] == {"before": [], "during": [], "after": ["Relieved"]}
+    assert app.state.conn.execute("SELECT COUNT(*) FROM backtest_log_emotional_states").fetchone()[0] == 1
+
+    client.delete(f"{BASE}/{created['id']}")
+    assert app.state.conn.execute("SELECT COUNT(*) FROM backtest_log_emotional_states").fetchone()[0] == 0
+
