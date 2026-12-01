@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import BacktestsPage from './features/backtests/BacktestsPage'
+import SetupConditionsPage from './features/setup-conditions/SetupConditionsPage'
 import ContextDrawer from './features/context/ContextDrawer'
 import EmotionalStateDrawer from './features/emotional-state/EmotionalStateDrawer'
 import CriteriaDrawer from './features/criteria/CriteriaDrawer'
@@ -17,7 +18,7 @@ import { useUiStore } from './state/uiStore'
 
 const { Header, Sider, Content, Footer } = Layout
 
-const BUILT_PATHS = new Set(['/rituals', '/trade-gate', '/backtests'])
+const BUILT_PATHS = new Set(['/rituals', '/trade-gate', '/backtests', '/setup-conditions'])
 
 export default function App() {
   const location = useLocation()
@@ -100,6 +101,7 @@ export default function App() {
               <Route path="/dojo" element={<Navigate to="/rituals" replace />} />
               <Route path="/trade-gate" element={<TradeGatePage />} />
               <Route path="/backtests" element={<BacktestsPage />} />
+              <Route path="/setup-conditions" element={<SetupConditionsPage />} />
               {SCREENS.filter((screen) => !BUILT_PATHS.has(screen.path)).map((screen) => (
                 <Route key={screen.path} path={screen.path} element={<PlannedScreen screen={screen} />} />
               ))}
