@@ -51,11 +51,11 @@ def make_profile(conn: sqlite3.Connection, slug: str = "tester") -> int:
 
 def test_migrate_creates_every_table_and_sets_version(conn):
     assert EXPECTED_TABLES <= table_names(conn)
-    assert schema_version(conn) == 7
+    assert schema_version(conn) == 8
 
 
 def test_migrate_is_a_no_op_when_current(conn):
-    assert migrate(conn) == 7
+    assert migrate(conn) == 8
 
 
 def test_newer_schema_is_refused(tmp_path):
@@ -208,7 +208,7 @@ def test_legacy_single_criteria_move_into_the_criteria_table(tmp_path):
         (profile_id, NOW, NOW),
     )
 
-    assert migrate(conn) == 7
+    assert migrate(conn) == 8
     rows = conn.execute("SELECT kind, position, text FROM backtest_log_criteria ORDER BY kind").fetchall()
     assert [tuple(row) for row in rows] == [("entry", 0, "Support hold"), ("exit", 0, "Trail stop")]
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(backtest_logs)")}

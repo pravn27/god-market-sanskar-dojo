@@ -274,3 +274,19 @@ def test_emotional_state_rejects_an_unknown_phase():
     with pytest.raises(ValidationError):
         BacktestFields(**equity_buy(emotional_state={"mid": ["FOMO"]}))
 
+
+PL_CATEGORIES = ("good_profit", "good_loss", "bad_profit", "bad_loss", "not_good_rr")
+
+
+@pytest.mark.parametrize("category", PL_CATEGORIES)
+def test_pl_category_accepts_the_five_choices(category):
+    assert BacktestFields(**equity_buy(pl_category=category)).pl_category == category
+
+
+def test_pl_category_may_be_left_out_and_rejects_other_words():
+    assert BacktestFields(**equity_buy()).pl_category is None
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(pl_category="gain"))
+    with pytest.raises(ValidationError):
+        BacktestFields(**equity_buy(pl_category="good_gain"))
+

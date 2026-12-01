@@ -35,7 +35,7 @@ STORED = (
     "tide_tf", "wave_tf", "ripple_tf",
     "entry_date", "entry_time", "entry_price",
     "stop_loss", "target_1", "target_2",
-    "exit_date", "exit_time", "exit_price", "exit_reason",
+    "exit_date", "exit_time", "exit_price", "exit_reason", "pl_category",
     "capital", "spot_price", "margin_used", "observations", "chart_link", "lesson",
 )
 

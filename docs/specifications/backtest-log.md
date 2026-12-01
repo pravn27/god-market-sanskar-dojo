@@ -57,6 +57,7 @@ A backtest log records one simulated trade so that setups can be practised and r
 | `exit_time` | `HH:MM`, optional | Must not be earlier than `entry_time` when both are on the same day |
 | `exit_price` | number > 0 | Premium for options |
 | `exit_reason` | enum | See assumption 3. Required |
+| `pl_category` | enum, optional | The trader's own call on the trade: Good Profit, Good Loss, Bad Profit, Bad Loss, or Not good RR. Stored as chosen; never calculated. Left empty on older logs |
 | `exit_criteria` | list of text, optional | Planned exit rules, picked from the exit criteria list; the log keeps the text as used. Up to 20 |
 | `context` | list of text, optional | Market context, picked from the context list; the log keeps the text as used. Up to 20 |
 | `emotional_state` | object with lists `before`, `during`, `after`, each optional | Feelings for each phase of the trade, picked from the emotional state list; the log keeps the text as used. Up to 20 per phase |

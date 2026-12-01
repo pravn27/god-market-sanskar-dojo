@@ -71,6 +71,7 @@ Timeframe = Literal["5min", "15min", "30min", "1hr", "4hr", "daily", "weekly", "
 ExitReason = Literal[
     "planned_target", "planned_stop", "trail_stop", "view_invalidated", "early_book", "other",
 ]
+PlCategory = Literal["good_profit", "good_loss", "bad_profit", "bad_loss", "not_good_rr"]
 
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _REQUIRED_TEXT = ("instrument", "lesson")
@@ -146,6 +147,8 @@ class BacktestFields(BaseModel):
     exit_time: str | None = None
     exit_price: float = Field(gt=0)
     exit_reason: ExitReason
+    # The trader's own classification of the trade. Optional; stored as chosen, never calculated.
+    pl_category: PlCategory | None = None
     # Zero or more exit criteria, chosen from the profile's list.
     exit_criteria: list[str] = Field(default_factory=list, max_length=MAX_CRITERIA)
     # Zero or more context items, chosen from the profile's context list.

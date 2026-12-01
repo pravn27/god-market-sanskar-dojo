@@ -8,6 +8,7 @@ import {
   CHECKLISTS,
   calculateDraft,
   EXIT_REASONS,
+  PL_CATEGORIES,
   familyFor,
   quantityOf,
   reward1RiskRatio,
@@ -136,18 +137,6 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
               <ContextSelect label="Context" value={draft.context} onChange={(context) => update({ context })} />
             </Field>
           </Col>
-          {EMOTION_PHASES.map((phase) => (
-            <Col xs={24} md={8} key={phase}>
-              <Field label={`${PHASE_LABEL[phase]} (optional)`}>
-                <EmotionalStateSelect
-                  phase={phase}
-                  label={`Emotional state, ${PHASE_LABEL[phase]}`}
-                  value={draft.emotionalState[phase]}
-                  onChange={(texts) => update({ emotionalState: { ...draft.emotionalState, [phase]: texts } })}
-                />
-              </Field>
-            </Col>
-          ))}
         </Row>
       </Card>
 
@@ -233,6 +222,23 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
         </Row>
       </Card>
 
+      <Card size="small" title="Emotional state (optional)">
+        <Row gutter={[16, 12]}>
+          {EMOTION_PHASES.map((phase) => (
+            <Col xs={24} md={8} key={phase}>
+              <Field label={PHASE_LABEL[phase]}>
+                <EmotionalStateSelect
+                  phase={phase}
+                  label={`Emotional state, ${PHASE_LABEL[phase]}`}
+                  value={draft.emotionalState[phase]}
+                  onChange={(texts) => update({ emotionalState: { ...draft.emotionalState, [phase]: texts } })}
+                />
+              </Field>
+            </Col>
+          ))}
+        </Row>
+      </Card>
+
       <Card size="small" title="Entry">
         <Row gutter={[16, 12]}>
           <Col xs={12} md={6}>
@@ -304,6 +310,21 @@ export default function BacktestForm({ initial, saving, error, onSave, onCancel 
                 value={draft.exitReason}
                 onChange={(exitReason) => update({ exitReason })}
                 options={EXIT_REASONS.map((reason) => ({ value: reason.id, label: reason.label }))}
+              />
+            </Field>
+          </Col>
+          <Col xs={12} md={6}>
+            <Field label="P/L category (optional)">
+              <Select
+                aria-label="P/L category"
+                placeholder="Choose"
+                // Short list: render every option, as the other pickers do, so each one can be reached.
+                virtual={false}
+                allowClear
+                style={{ width: '100%' }}
+                value={draft.plCategory}
+                onChange={(plCategory) => update({ plCategory: plCategory ?? null })}
+                options={PL_CATEGORIES.map((category) => ({ value: category.id, label: category.label }))}
               />
             </Field>
           </Col>

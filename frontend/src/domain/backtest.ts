@@ -28,6 +28,9 @@ export type Timeframe = '5min' | '15min' | '30min' | '1hr' | '4hr' | 'daily' | '
 
 export type ExitReason = 'planned_target' | 'planned_stop' | 'trail_stop' | 'view_invalidated' | 'early_book' | 'other'
 
+/** The trader's own classification of a trade. Chosen by hand; never calculated. */
+export type PlCategory = 'good_profit' | 'good_loss' | 'bad_profit' | 'bad_loss' | 'not_good_rr'
+
 export type PnlCategory = 'win' | 'loss' | 'breakeven'
 
 export const SETUP_TYPES: { id: SetupType; label: string; family: SetupFamily }[] = [
@@ -54,6 +57,14 @@ export const TIMEFRAMES: { id: Timeframe; label: string }[] = [
   { id: 'daily', label: 'Daily' },
   { id: 'weekly', label: 'Weekly' },
   { id: 'monthly', label: 'Monthly' },
+]
+
+export const PL_CATEGORIES: { id: PlCategory; label: string }[] = [
+  { id: 'good_profit', label: 'Good Profit' },
+  { id: 'good_loss', label: 'Good Loss' },
+  { id: 'bad_profit', label: 'Bad Profit' },
+  { id: 'bad_loss', label: 'Bad Loss' },
+  { id: 'not_good_rr', label: 'Not good RR' },
 ]
 
 export const EXIT_REASONS: { id: ExitReason; label: string }[] = [
@@ -154,6 +165,7 @@ export interface BacktestDraft {
   exitTime: string
   exitPrice: number | null
   exitReason: ExitReason | null
+  plCategory: PlCategory | null
   exitCriteria: string[]
   context: string[]
   emotionalState: EmotionalState
@@ -199,6 +211,7 @@ export function emptyDraft(segment: Segment = 'futures'): BacktestDraft {
     exitTime: '',
     exitPrice: null,
     exitReason: null,
+    plCategory: null,
     exitCriteria: [],
     context: [],
     emotionalState: emptyEmotionalState(),
@@ -388,6 +401,7 @@ export interface BacktestInput {
   exitTime: string | null
   exitPrice: number
   exitReason: ExitReason
+  plCategory: PlCategory | null
   exitCriteria: string[]
   context: string[]
   emotionalState: EmotionalState
@@ -436,6 +450,7 @@ export function toBacktestInput(draft: BacktestDraft): BacktestInput | null {
     exitTime: blankToNull(draft.exitTime),
     exitPrice: draft.exitPrice,
     exitReason: draft.exitReason,
+    plCategory: draft.plCategory,
     exitCriteria: [...draft.exitCriteria],
     context: [...draft.context],
     emotionalState: {
@@ -484,6 +499,7 @@ export function draftFromInput(input: BacktestInput): BacktestDraft {
     exitTime: input.exitTime ?? '',
     exitPrice: input.exitPrice,
     exitReason: input.exitReason,
+    plCategory: input.plCategory,
     exitCriteria: input.exitCriteria,
     context: input.context,
     emotionalState: input.emotionalState,

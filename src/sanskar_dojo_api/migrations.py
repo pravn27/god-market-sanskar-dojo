@@ -286,6 +286,13 @@ CREATE TABLE backtest_log_emotional_states (
 );
 """
 
+# The trader's own P/L classification of a log. Optional, so existing logs stay as they are.
+V8_PL_CATEGORY = """
+ALTER TABLE backtest_logs ADD COLUMN pl_category TEXT
+    CHECK (pl_category IS NULL OR pl_category IN (
+        'good_profit', 'good_loss', 'bad_profit', 'bad_loss', 'not_good_rr'));
+"""
+
 MIGRATIONS: tuple[str, ...] = (
     V1_PROFILES_AND_RITUALS + V1_TRADE_GATE,
     V2_BACKTEST_LOGS,
@@ -294,4 +301,5 @@ MIGRATIONS: tuple[str, ...] = (
     V5_MULTI_CRITERIA,
     V6_CONTEXT,
     V7_EMOTIONAL_STATE,
+    V8_PL_CATEGORY,
 )

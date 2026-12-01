@@ -156,7 +156,7 @@ def test_delete_of_unknown_id_is_not_found(client):
 
 
 def test_migration_two_creates_the_backtest_tables(app, client):
-    assert client.get("/api/v1/health").json()["schema_version"] == 7
+    assert client.get("/api/v1/health").json()["schema_version"] == 8
     names = {
         row["name"]
         for row in app.state.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -264,4 +264,14 @@ def test_update_replaces_emotional_state_and_delete_removes_it(app, client, cloc
 
     client.delete(f"{BASE}/{created['id']}")
     assert app.state.conn.execute("SELECT COUNT(*) FROM backtest_log_emotional_states").fetchone()[0] == 0
+
+
+def test_pl_category_is_saved_and_returned(client):
+    body = create(client, equity_buy(pl_category="bad_loss"))
+    assert body["pl_category"] == "bad_loss"
+    assert client.get(f"{BASE}/{body['id']}").json()["pl_category"] == "bad_loss"
+
+
+def test_a_log_without_pl_category_returns_null(client):
+    assert create(client, equity_buy())["pl_category"] is None
 

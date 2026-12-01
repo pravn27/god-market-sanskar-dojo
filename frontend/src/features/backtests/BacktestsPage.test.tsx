@@ -109,6 +109,8 @@ describe('BacktestsPage', () => {
     type('Capital', '300000')
     await pickCriterion('Entry criteria', 'RD bullish on daily')
     await pickContext('Context', 'Major Events')
+    fireEvent.mouseDown(screen.getByLabelText('P/L category'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Bad Loss' }))
     await pickEmotionalState('Emotional state, Before Trade', 'Focused / Clear-headed')
     type('Lesson', 'Waited for the weapon candle')
     fireEvent.mouseDown(screen.getByLabelText('Exit reason'))
@@ -128,6 +130,7 @@ describe('BacktestsPage', () => {
       exitCriteria: [],
       context: ['Major Events'],
       emotionalState: { before: ['Focused / Clear-headed'], during: [], after: [] },
+      plCategory: 'bad_loss',
     })
   })
 
@@ -141,6 +144,17 @@ describe('BacktestsPage', () => {
 
     fireEvent.mouseDown(screen.getByLabelText('Entry criteria'))
     expect(await screen.findByRole('option', { name: 'Support hold' })).toBeInTheDocument()
+  })
+
+  it('shows emotional state as its own card, straight after Timeframes', async () => {
+    renderBacktests(fakeApi([]))
+
+    fireEvent.click(await screen.findByRole('button', { name: /New backtest/ }))
+    const titles = Array.from(document.querySelectorAll('.ant-card-head-title')).map((title) => title.textContent)
+    const timeframes = titles.indexOf('Timeframes')
+    expect(timeframes).toBeGreaterThan(-1)
+    expect(titles[timeframes + 1]).toBe('Emotional state (optional)')
+    expect(screen.getByLabelText('Emotional state, Before Trade')).toBeInTheDocument()
   })
 
   it('takes several entry criteria and several exit criteria, each shown as a chosen tag', async () => {

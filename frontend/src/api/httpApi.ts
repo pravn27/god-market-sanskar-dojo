@@ -2,7 +2,7 @@ import { toIsoDate, type IsoDate } from '../domain/dates'
 import type { DojoDay, DojoRitual } from '../domain/dojoDay'
 import { moodLevel, sanskarLineFor } from '../domain/dojo'
 import type { RitualCadence } from '../domain/rituals'
-import type { BacktestInput, ExitReason, PnlCategory, SetupFamily, SetupType, Timeframe } from '../domain/backtest'
+import type { BacktestInput, ExitReason, PlCategory, PnlCategory, SetupFamily, SetupType, Timeframe } from '../domain/backtest'
 import type { EmotionPhase } from '../domain/emotionalState'
 import type { OptionType, Segment, Side } from '../domain/tradeGate'
 import {
@@ -306,6 +306,7 @@ interface ApiBacktest {
   exit_time: string | null
   exit_price: number
   exit_reason: ExitReason
+  pl_category: PlCategory | null
   exit_criteria: string[]
   context: string[]
   emotional_state: { before: string[]; during: string[]; after: string[] }
@@ -362,6 +363,7 @@ function toBacktestLog(body: ApiBacktest): BacktestLog {
     exitTime: body.exit_time,
     exitPrice: body.exit_price,
     exitReason: body.exit_reason,
+    plCategory: body.pl_category,
     exitCriteria: body.exit_criteria,
     context: body.context,
     emotionalState: body.emotional_state,
@@ -417,6 +419,7 @@ function toApiBacktestBody(input: BacktestInput) {
     exit_time: input.exitTime,
     exit_price: input.exitPrice,
     exit_reason: input.exitReason,
+    pl_category: input.plCategory,
     exit_criteria: input.exitCriteria,
     context: input.context,
     emotional_state: input.emotionalState,
